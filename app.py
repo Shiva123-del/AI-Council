@@ -1,7 +1,7 @@
 """
 AI COUNCIL - a four-agent round-table debate with live voice and synced captions.
 
-  Researcher      (gpt-4.1-nano)   - opens the debate
+  Researcher      (gpt-4o-mini)    - opens the debate
   Domain Expert   (gpt-4.1-mini)   - practical industry view
   Critical Analyst(gpt-5-nano)     - challenges both
   Final Judge     (gpt-5-mini)     - delivers the verdict
@@ -97,7 +97,7 @@ class Agent:
 AGENTS = {
     "researcher": Agent(
         key="researcher", role="Researcher",
-        model_label="GPT-4.1 NANO", api_model="gpt-4.1-nano", llm=GPT41,
+        model_label="GPT-4o MINI", api_model="gpt-4o-mini", llm=GPT41,
         voice="echo",
         tts_style="Speak like a curious, articulate researcher opening a debate: clear, measured, lightly energetic.",
         color="#3ba7ff", waiting="Waiting to open the debate...",
