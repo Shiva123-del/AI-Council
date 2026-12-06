@@ -2,7 +2,9 @@
 
 **Four AI agents debate your question out loud, and an AI judge delivers the verdict.**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Hugging%20Face%20Spaces-yellow)](https://huggingface.co/spaces/shivkrchy9876/AI-Council)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Try%20it%20on%20Render-brightgreen)](https://ai-council-2jav.onrender.com)
+
+**Live demo:** https://ai-council-2jav.onrender.com (free hosting, so the first load can take about a minute while it wakes up)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 ![Gradio](https://img.shields.io/badge/UI-Gradio%206-orange)
 ![OpenAI](https://img.shields.io/badge/LLMs-OpenAI%20API-black)
