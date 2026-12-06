@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: ai-council
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: OPENAI_API_KEY
+        sync: false        # Render asks you to paste this when you deploy
+      - key: DAILY_DEBATE_LIMIT
+        value: "30"
+      - key: VISITOR_DAILY_LIMIT
+        value: "3"
+      - key: SPECULATIVE_PREFETCH
+        value: "0"
