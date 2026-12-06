@@ -25,9 +25,9 @@ duration and playback position. Words are revealed (dropping into place) as
 playback advances, and the speaker's mouth moves with the real loudness of the
 voice. When a speaker finishes, the browser asks the server for the next one.
 
-Run:  pip install -U gradio openai python-dotenv
+Run:  pip install -r requirements.txt
       echo OPENAI_API_KEY=sk-... > .env
-      python ai_council.py
+      python app.py
 """
 
 from __future__ import annotations
@@ -38,6 +38,7 @@ import logging
 import os
 import re
 import threading
+import time
 import uuid
 from collections import OrderedDict
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -67,7 +68,12 @@ client = OpenAI(timeout=60, max_retries=2)  # reads OPENAI_API_KEY from env / .e
 
 TTS_MODEL = "gpt-4o-mini-tts"
 TURN_TIMEOUT = 120            # seconds to wait for one speaker (text + voice)
-SPECULATIVE_PREFETCH = True   # prepare both next moves while the user decides
+SPECULATIVE_PREFETCH = os.environ.get("SPECULATIVE_PREFETCH", "1") == "1"  # prepare both next moves while the user decides
+MAX_QUESTION_CHARS = 300      # keep public prompts short
+
+# Usage caps for a public demo (0 = unlimited, the default when you run it yourself).
+DAILY_DEBATE_LIMIT = int(os.environ.get("DAILY_DEBATE_LIMIT", "0"))   # all visitors together
+VISITOR_DAILY_LIMIT = int(os.environ.get("VISITOR_DAILY_LIMIT", "0"))  # per visitor (IP)
 MAX_SESSIONS = 200            # in-memory sessions kept (oldest are dropped)
 
 POOL = ThreadPoolExecutor(max_workers=32, thread_name_prefix="council")
@@ -670,14 +676,51 @@ def step_outputs(c: Council | None):
             gr.update(visible=False))
 
 
-def begin(question, voice, old_sid):
+_USAGE_LOCK = threading.Lock()
+_USAGE = {"day": "", "total": 0, "visitors": {}}
+
+
+def _visitor_id(request: gr.Request | None) -> str:
+    if request is None:
+        return "local"
+    forwarded = request.headers.get("x-forwarded-for", "") if request.headers else ""
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return getattr(request.client, "host", "") or "unknown"
+
+
+def allow_debate(request: gr.Request | None) -> str:
+    """Count one debate. Returns "" if allowed, else a message explaining the limit."""
+    if not DAILY_DEBATE_LIMIT and not VISITOR_DAILY_LIMIT:
+        return ""
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    visitor = _visitor_id(request)
+    with _USAGE_LOCK:
+        if _USAGE["day"] != today:
+            _USAGE.update(day=today, total=0, visitors={})
+        if DAILY_DEBATE_LIMIT and _USAGE["total"] >= DAILY_DEBATE_LIMIT:
+            return "Today's free demo debates are used up. Please come back tomorrow, or run it yourself from GitHub."
+        used = _USAGE["visitors"].get(visitor, 0)
+        if VISITOR_DAILY_LIMIT and used >= VISITOR_DAILY_LIMIT:
+            return f"You've used your {VISITOR_DAILY_LIMIT} free debates for today. Thanks for trying AI Council!"
+        _USAGE["total"] += 1
+        _USAGE["visitors"][visitor] = used + 1
+    return ""
+
+
+def begin(question, voice, old_sid, request: gr.Request = None):
     old = lookup(old_sid)
     if old:
         old.cancel()
 
-    question = (question or "").strip()
+    question = (question or "").strip()[:MAX_QUESTION_CHARS]
     if not question:
         yield "", council_html(None, status="Please enter a question for the council"), halt_bus(), gr.update(visible=False)
+        return
+
+    limit_msg = allow_debate(request)
+    if limit_msg:
+        yield "", council_html(None, status=limit_msg), halt_bus(), gr.update(visible=False)
         return
 
     c = Council(question, bool(voice))
